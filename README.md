@@ -59,10 +59,6 @@
 5. prod も、prod のアカウントで 1〜3 を同じように行う (`env=prod`、Environment `prod`)。pr のロールは dev のアカウントにだけできる
 6. Actions から `deploy` を手で起動し、`mode: diff` で、変数とロールが正しいことを確かめる
 
-### ファイル
-
-- `docs/` の雛形を書き換える。`requirements/purpose.md`・`requirements/domain-model.md`・`specs/deploy.md` は、サービスに 1 本だけ置く文書なので、その場所のまま書く。ほかの種別は、同じディレクトリの `example.md` を `<name>.md` に写して書く。`example.md` は、要らない種別のものも含めて消す。`specs/ci/docs.md` (docs の検査と公開の仕様) は、サービスに依らないので、そのまま残す
-
 ## 構成
 
 | 場所 | 中身 |
