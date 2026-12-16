@@ -1,5 +1,5 @@
 /** リポジトリの名前。公開先のパスと出典のリンク先は、ここから作る */
-const REPOSITORY_NAME = 'nagiyu-service-template';
+const REPOSITORY_NAME = 'kabu-biyori';
 
 /** サイトの設定値。カスタムドメインへ移すときはここだけを変える。 */
 export const SITE_CONFIG = {
