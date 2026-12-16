@@ -1,0 +1,43 @@
+name: docs-sources
+
+# docs の配置 (docs/layout.json) と相対リンクを確かめ、frontmatter の sources に挙げたコードが変わったのに、文書が見直されていないと落とす。
+# sources のコードを変えたら、文書の本文が今のコードと合っているかを見直したうえで、push の前に手元で計算したハッシュを sources_hash に書く。コメントに出る今のハッシュは、落ちたときの確かめに使う
+on:
+  pull_request:
+    branches: ['integration/**', develop, master]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# 同じ PR の古いコミットに対する検査は要らないので、新しい run が来たら打ち切る
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # 検査の job には、PR への書き込みの権限を渡さない
+    permissions:
+      contents: read
+    outputs:
+      body: ${{ steps.check.outputs.body }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: check
+        uses: nagiyu/nagiyu-workflows/.github/actions/docs-sources@v0.11.0
+
+  comment:
+    runs-on: ubuntu-latest
+    needs: check
+    # 検査が落ちたときもコメントする
+    if: ${{ always() && needs.check.outputs.body != '' }}
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: nagiyu/nagiyu-workflows/.github/actions/docs-sources-comment@v0.11.0
+        with:
+          body: ${{ needs.check.outputs.body }}
