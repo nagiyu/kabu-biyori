@@ -1,8 +1,6 @@
-<!-- nagiyu-service-template から作ったサービスのリポジトリの README の雛形。サービス名と説明を書き換えて使う -->
+# 株日和 (KabuBiyori)
 
-# サービス名
-
-<!-- このサービスが何かを 1〜2 文で書く。目的と要件は docs/ にある -->
+東証と米国株の日足から、翌営業日の傾向 (確度) を出す個人用の分析サービス。目的と要件は `docs/` にある。
 
 運用ルール・skill・agent・docs の正本は [nagiyu-platform](https://github.com/nagiyu/nagiyu-platform) にある。
 
@@ -10,31 +8,9 @@
 
 <!-- やり終えたら、この節は消す -->
 
-### テンプレートから作るとき
-
-- 「Include all branches」はオフのままにする。オンにすると、ブランチどうしの履歴がつながらず、`develop` から `master` への PR を作れなくなる
-- 作ったら、`develop` から `master` を切る
-
 ### GitHub の設定
 
-- Settings → General
-  - Default branch を `develop` にする
-  - Pull Requests → Automatically delete head branches を ON にする
 - Settings → Pages の「Build and deployment」の Source を「GitHub Actions」にする。docs のサイトの公開に要る。`integration/**` からも公開するときは、Settings → Environments → `github-pages` の「Deployment branches and tags」に `integration/**` を足す (既定では、既定のブランチの `develop` からしか公開できない)
-- Settings → Rules → Rulesets で、ブランチの保護を設定する
-
-### サービスごとに違う値を書き換える
-
-テンプレートが持つものの中で、書き換えるのは次の 6 か所だけで、ほかはここから組み立てる。テンプレートに書いてある値は、nagiyu-service-template 自身のもの。
-
-| 場所 | 値 |
-|---|---|
-| `infra/lib/service.ts` | サービス名、スタック名の接頭辞、リポジトリ、リポジトリの ID (`gh api repos/{owner}/{repo} --jq .id`) |
-| `.github/workflows/deploy.yml` の `env.STACK_PREFIX` | `infra/lib/service.ts` の `stackPrefix` と同じ値 |
-| `infra/package.json` と `infra/package-lock.json` の `name` | `@nagiyu/infra-<サービス名>` |
-| `capture/package.json` と `capture/package-lock.json` の `name` | `@nagiyu/<サービス名>-capture` |
-| `docs-site/src/constants.ts` の `REPOSITORY_NAME` | リポジトリ名。docs のサイトの公開先のパス (`https://nagiyu.github.io/<リポジトリ名>/`) と、出典のリンク先は、ここから作る |
-| `docs-site/package.json` と `docs-site/package-lock.json` の `name` | `@nagiyu/<サービス名>-docs-site` |
 
 ### 画面の撮影を埋める
 
@@ -72,12 +48,12 @@
 
 ロールができるまで CI は AWS に入れないので、ロールのスタックは、最初の 1 回だけ人が画面から作る。
 
-1. `infra/` で、ロールのスタックのテンプレートを合成する: `npx cdk synth --context env=dev <接頭辞>GitHubActionsDev`
+1. `infra/` で、ロールのスタックのテンプレートを合成する: `npx cdk synth --context env=dev NagiyuKabuBiyoriGitHubActionsDev`
 2. dev のアカウントの us-east-1 で、CloudFormation の画面からスタックを作る
     - スタック名は、合成したスタックの名前にそろえる
     - パラメータ `BootstrapVersion` は既定のまま
     - 「機能」で、IAM のカスタム名の承認 (`CAPABILITY_NAMED_IAM`) にチェックを入れる
-    - ロール `<リポジトリ名>-github-actions-dev` と `-pr` ができる (サービス名ではなく、リポジトリ名から作られる)
+    - ロール `kabu-biyori-github-actions-dev` と `-pr` ができる (サービス名ではなく、リポジトリ名から作られる)
 3. Settings → Environments に `dev` を作り、変数 `AWS_ROLE_ARN` に dev のロールの ARN を置く
 4. Settings → Secrets and variables → Actions → Variables (リポジトリの変数) に、`AWS_PR_ROLE_ARN` として pr のロールの ARN を置く。PR の Docker のビルドが、public ECR へのログインに使う。PR のジョブは Environment を使わないので、Environment ではなくリポジトリの変数にする
 5. prod も、prod のアカウントで 1〜3 を同じように行う (`env=prod`、Environment `prod`)。pr のロールは dev のアカウントにだけできる
@@ -85,11 +61,7 @@
 
 ### ファイル
 
-- この README の、サービス名と説明を書き換える
-- `CLAUDE.md` の「このリポジトリ固有のこと」の、テンプレートについての行を書き換える
-- `docs/README.md` (docs のサイトのホーム) の、サービス名と説明を書き換える
 - `docs/` の雛形を書き換える。`requirements/purpose.md`・`requirements/domain-model.md`・`specs/deploy.md` は、サービスに 1 本だけ置く文書なので、その場所のまま書く。ほかの種別は、同じディレクトリの `example.md` を `<name>.md` に写して書く。`example.md` は、要らない種別のものも含めて消す。`specs/ci/docs.md` (docs の検査と公開の仕様) は、サービスに依らないので、そのまま残す
-- `CODEOWNERS` を見直す
 
 ## 構成
 

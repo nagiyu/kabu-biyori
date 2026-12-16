@@ -1,5 +1,5 @@
 {
-  "name": "@nagiyu/service-template-docs-site",
+  "name": "@nagiyu/kabu-biyori-docs-site",
   "version": "1.0.0",
   "private": true,
   "description": "docs/ を GitHub Pages で公開するための VitePress サイト",
