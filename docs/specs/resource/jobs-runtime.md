@@ -44,7 +44,7 @@ unimplemented: true
 |---|---|---|---|---|
 | fetch | 1 | 2,048 MB | 3,600 秒 | `node jobs/dist/index.js fetch --market Ref::market` |
 | compute | 2 | 8,192 MB | 3,600 秒 | `node jobs/dist/index.js compute --market Ref::market` |
-| forecast | 4 | 16,384 MB | 43,200 秒 | `node jobs/dist/index.js forecast` |
+| forecast | 4 | 16,384 MB | 43,200 秒 | `node jobs/dist/index.js forecast --market Ref::market` |
 | dev-sync | 1 | 2,048 MB | 3,600 秒 | `node jobs/dist/index.js dev-sync` |
 
 - `Ref::market` は、投入のときのパラメータ `market` (`JP` か `US`) に置き換わる
@@ -64,7 +64,8 @@ unimplemented: true
 | `nagiyu-kabu-biyori-dev-sync` | dev | `cron(15 * * * ? *)` | `kabu-biyori-dev-sync` | dev-sync | なし |
 | `nagiyu-kabu-biyori-compute-jp` | 両方 | `cron(25 * * * ? *)` | `kabu-biyori-compute-jp` | compute | `market=JP` |
 | `nagiyu-kabu-biyori-compute-us` | 両方 | `cron(25 * * * ? *)` | `kabu-biyori-compute-us` | compute | `market=US` |
-| `nagiyu-kabu-biyori-forecast` | 両方 | `cron(45 * * * ? *)` | `kabu-biyori-forecast` | forecast | なし |
+| `nagiyu-kabu-biyori-forecast-jp` | 両方 | `cron(45 * * * ? *)` | `kabu-biyori-forecast-jp` | forecast | `market=JP` |
+| `nagiyu-kabu-biyori-forecast-us` | 両方 | `cron(45 * * * ? *)` | `kabu-biyori-forecast-us` | forecast | `market=US` |
 
 - `flexibleTimeWindow` は OFF、状態は ENABLED。スケジュールは既定のスケジュールグループに入る
 - ジョブ名は `kabu-biyori-` で始める。Admin がジョブ名の先頭の 2 つの語から `serviceId` を `kabu-biyori` に決めるため ([alarm-ingest](https://github.com/nagiyu/nagiyu-admin/blob/develop/docs/specs/batch/alarm-ingest.md))
@@ -110,11 +111,11 @@ unimplemented: true
 
 ## 理由
 
-- 実行基盤を AWS Batch (Fargate) にする。推定は、両市場の全銘柄の、全期間の軸の値と答えを読んで、問いごとに 1 つのモデルを推定する。過去の日足を取り込んだ直後は、5 年分の取引日を 1 日ずつ進める。どちらも Lambda の 15 分の上限を前提に区切ると、区切りの扱いが算出の規則に入り込み、結果の再現性を確かめにくくなる ([確度の整合性](../../requirements/non-functional/forecast-integrity.md))。Batch なら時間の上限を気にせずに 1 回で進められ、止まっても次の起動で続きから進める
+- 実行基盤を AWS Batch (Fargate) にする。推定は、市場の全銘柄の、全期間の軸の値と答えを読んで、問い × 市場ごとに 1 つのモデルを推定する。過去の日足を取り込んだ直後は、日本は 5 年分の取引日を 1 日ずつ進める。どちらも Lambda の 15 分の上限を前提に区切ると、区切りの扱いが算出の規則に入り込み、結果の再現性を確かめにくくなる ([確度の整合性](../../requirements/non-functional/forecast-integrity.md))。Batch なら時間の上限を気にせずに 1 回で進められ、止まっても次の起動で続きから進める
 - 取得と算出も、推定と同じ Batch に載せる。同じイメージ・同じ失敗の通知の経路にそろえ、Lambda と Batch の 2 つの実行基盤を持たないため。Lambda は画面と API だけにする ([Web の実行環境](./web-runtime.md))
 - バッチを 1 つのイメージにまとめ、ジョブ定義の引数で切り替える。4 つのバッチは同じライブラリ (`forecast`、`market`、`records`) を使い、別のイメージにしても中身がほぼ同じになるため。資源の量とロールが違うので、ジョブ定義は分ける
 - ロールを取得 (fetch)、算出と推定 (jobs)、同期 (dev-sync) の 3 つに分ける。API キーを読むのを取得だけに、prod への入口を同期だけに絞るため
-- ジョブの資源の量は暫定である。推定の 16 GB は、5 年分の全銘柄のサンプル (1 日あたり約 1.65 万件) を、軸ごとの数値の配列としてメモリに載せる見込みから決めた。実際の日足で動かして、足りなければ上げる
+- ジョブの資源の量は暫定である。推定の 16 GB は、日本の 5 年分の全銘柄のサンプルを、軸ごとの数値の配列としてメモリに載せる見込みから決めた。実際の日足で動かして、足りなければ上げる
 - 推定のタイムアウトを 12 時間にする。過去の日足を取り込んだ直後に、全期間を 1 回で進めるため。12 時間で終わらなくても、次の起動で続きから進む
 - 毎時起動する。取得元の当日分の出る時刻は確約されておらず、取りこぼした日を取り戻すにも、定期の起動が要る。取得・算出・推定の順に、同じ時の中で 20 分ずつずらす。取得元が日足を出してから、遅くとも 2 時間ほどで確度がそろう。次の取引の開始 (東証は日本時間の 9:00、米国は米国東部時間の 9:30) までには十分に間に合う
 - dev では取得バッチを置かず、同期バッチで prod の日足を写す ([dev への同期](../../requirements/functional/dev-sync.md))。dev の算出と推定は、prod と同じスケジュールで、写した日足から算出する
